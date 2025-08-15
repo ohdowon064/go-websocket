@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go WebSocket 채팅방</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 스크롤바 디자인 (선택 사항) */
+    #messages::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    #messages::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+
+    #messages::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 4px;
+    }
+
+    #messages::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100 font-sans">
+  <div class="flex flex-col h-screen max-w-2xl mx-auto bg-white shadow-lg">
+    <!-- 헤더 -->
+    <header class="bg-blue-600 text-white p-4 text-center">
+      <h1 class="text-2xl font-bold">Go 실시간 채팅</h1>
+      <p id="status" class="text-sm text-blue-200">연결 중...</p>
+    </header>
+
+    <!-- 메시지 영역 -->
+    <main id="messages" class="flex-1 p-4 overflow-y-auto space-y-4">
+      <!-- 메시지가 여기에 동적으로 추가됩니다 -->
+    </main>
+
+    <!-- 입력 폼 -->
+    <footer class="p-4 bg-gray-200">
+      <form id="form" class="flex space-x-2">
+        <input id="username" type="text" placeholder="이름"
+          class="w-1/4 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+        <input id="input" type="text" placeholder="메시지를 입력하세요..."
+          class="flex-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" autocomplete="off"
+          required>
+        <button type="submit"
+          class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">전송</button>
+      </form>
+    </footer>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const messages = document.getElementById("messages");
+      const form = document.getElementById("form");
+      const input = document.getElementById("input");
+      const usernameInput = document.getElementById("username");
+      const status = document.getElementById("status");
+
+      let conn;
+
+      function connect() {
+        // WebSocket 서버에 연결합니다.
+        // 실제 배포 시에는 'ws://'를 'wss://'로 변경해야 합니다.
+        conn = new WebSocket("ws://" + document.location.host + "/ws");
+
+        conn.onopen = () => {
+          console.log("WebSocket 연결 성공");
+          status.textContent = "온라인";
+          status.classList.remove("text-blue-200");
+          status.classList.add("text-green-300");
+        };
+
+        conn.onclose = (evt) => {
+          console.log("WebSocket 연결이 끊겼습니다.");
+          status.textContent = "오프라인";
+          status.classList.remove("text-green-300");
+          status.classList.add("text-red-300");
+          // 3초 후 재연결 시도
+          setTimeout(connect, 3000);
+        };
+
+        conn.onerror = (error) => {
+          console.error("WebSocket 에러:", error);
+          conn.close();
+        };
+
+        conn.onmessage = (evt) => {
+          const msg = JSON.parse(evt.data);
+          appendMessage(msg.username, msg.content);
+        };
+      }
+
+      function appendMessage(username, content) {
+        const messageItem = document.createElement("div");
+
+        const isMyMessage = usernameInput.value === username;
+
+        if (isMyMessage) {
+          messageItem.className = "flex justify-end";
+          messageItem.innerHTML = `
+                        <div class="bg-blue-500 text-white p-3 rounded-lg max-w-xs">
+                            <p class="text-sm">${content}</p>
+                        </div>
+                    `;
+        } else {
+          messageItem.className = "flex justify-start";
+          messageItem.innerHTML = `
+                        <div class="bg-gray-300 text-black p-3 rounded-lg max-w-xs">
+                            <p class="font-semibold text-sm">${username}</p>
+                            <p class="text-sm">${content}</p>
+                        </div>
+                    `;
+        }
+
+        messages.appendChild(messageItem);
+        // 새 메시지가 오면 항상 맨 아래로 스크롤
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!conn || conn.readyState !== WebSocket.OPEN) {
+          alert("서버에 연결되지 않았습니다.");
+          return;
+        }
+        if (!input.value || !usernameInput.value) {
+          return;
+        }
+
+        const msg = {
+          username: usernameInput.value,
+          content: input.value
+        };
+
+        // 메시지를 JSON 문자열로 변환하여 서버에 전송
+        conn.send(JSON.stringify(msg));
+        input.value = ""; // 입력 필드 초기화
+      });
+
+      // 첫 연결 시작
+      connect();
+    });
+  </script>
+</body>
+
+</html>
