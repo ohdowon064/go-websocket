@@ -71,7 +71,8 @@ func (h *Hub) run() {
 			for client := range h.clients {
 				select {
 				case client.send <- message:
-				default:
+				default: // 체널이 꽉 차면 채널을 닫고 클라이언트 제거
+					// 왜 제거? 처리가 느린 클라이언트를 제거하는 과정
 					close(client.send)
 					delete(h.clients, client)
 				}
